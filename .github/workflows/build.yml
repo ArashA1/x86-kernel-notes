@@ -1,0 +1,37 @@
+name: Build and Verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Install 32-bit toolchain headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-multilib
+
+      - name: Build 32-bit x86 kernel
+        run: make CC=gcc LD=ld
+
+      - name: Inspect built and archived kernel ELF headers
+        run: |
+          python3 elf_info.py build/kernel.elf
+          python3 elf_info.py images/kernel.elf
+
+      - name: Build 32-bit Linux RTC driver and userspace harness
+        run: |
+          make -C rtc-driver CC=gcc CFLAGS="-m32 -Wall -g" LDFLAGS="-m32 -lm" utest
+
+      - name: Run ELF and Multiboot unit tests
+        run: python3 -m unittest discover -s tests -v
